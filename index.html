@@ -26,6 +26,7 @@
           <input type="checkbox" id="think-checkbox">
           <span>Think</span>
         </label>
+        <button id="settings-btn" class="settings-btn" title="System Prompt">⚙️</button>
         <span id="status" class="status">检查中...</span>
       </header>
 
@@ -45,6 +46,23 @@
           <button id="send-btn" disabled>发送</button>
         </div>
         <div id="image-preview" class="image-preview"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- System Prompt 模态框 -->
+  <div id="system-prompt-modal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>System Prompt</h2>
+        <button id="close-modal" class="close-btn">×</button>
+      </div>
+      <div class="modal-body">
+        <textarea id="system-prompt-input" placeholder="输入 system prompt，定义 AI 的角色和行为..."></textarea>
+        <p class="hint">System prompt 用于设定 AI 的角色、行为方式和回答风格。</p>
+      </div>
+      <div class="modal-footer">
+        <button id="save-system-prompt" class="save-btn">保存</button>
       </div>
     </div>
   </div>

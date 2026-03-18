@@ -10,10 +10,16 @@ const toggleSidebarBtn = document.getElementById('toggle-sidebar')
 const sidebar = document.querySelector('.sidebar')
 const imageInput = document.getElementById('image-input')
 const imagePreview = document.getElementById('image-preview')
+const settingsBtn = document.getElementById('settings-btn')
+const systemPromptModal = document.getElementById('system-prompt-modal')
+const closeModalBtn = document.getElementById('close-modal')
+const systemPromptInput = document.getElementById('system-prompt-input')
+const saveSystemPromptBtn = document.getElementById('save-system-prompt')
 
 // 当前设置
 let currentModel = 'qwen3.5:0.8b'
 let thinkEnabled = false
+let systemPrompt = ''
 
 // 当前会话
 let currentChatId = null
@@ -24,6 +30,58 @@ let unsubscribeThinkingStream = null
 
 // 待发送的图片
 let pendingImages = []
+
+// ============ System Prompt 管理 ============
+
+function loadSystemPrompt() {
+  systemPrompt = localStorage.getItem('ollama-system-prompt') || ''
+  systemPromptInput.value = systemPrompt
+  updateSettingsBtnStyle()
+}
+
+function saveSystemPromptToStorage() {
+  systemPrompt = systemPromptInput.value.trim()
+  localStorage.setItem('ollama-system-prompt', systemPrompt)
+  updateSettingsBtnStyle()
+}
+
+function updateSettingsBtnStyle() {
+  if (systemPrompt) {
+    settingsBtn.classList.add('has-prompt')
+  } else {
+    settingsBtn.classList.remove('has-prompt')
+  }
+}
+
+function openSystemPromptModal() {
+  systemPromptModal.classList.add('active')
+  systemPromptInput.focus()
+}
+
+function closeSystemPromptModal() {
+  systemPromptModal.classList.remove('active')
+}
+
+settingsBtn.addEventListener('click', openSystemPromptModal)
+closeModalBtn.addEventListener('click', closeSystemPromptModal)
+saveSystemPromptBtn.addEventListener('click', () => {
+  saveSystemPromptToStorage()
+  closeSystemPromptModal()
+})
+
+// 点击模态框外部关闭
+systemPromptModal.addEventListener('click', (e) => {
+  if (e.target === systemPromptModal) {
+    closeSystemPromptModal()
+  }
+})
+
+// ESC 关闭模态框
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && systemPromptModal.classList.contains('active')) {
+    closeSystemPromptModal()
+  }
+})
 
 // ============ 会话历史管理 ============
 
@@ -476,11 +534,19 @@ async function sendMessage() {
     })
 
     // 准备发送给 API 的消息（用 base64 字符串数组）
-    const apiMessages = messages.map(msg => ({
+    let apiMessages = messages.map(msg => ({
       role: msg.role,
       content: msg.content,
       ...(msg.imageBase64List ? { images: msg.imageBase64List } : {})
     }))
+
+    // 如果有 system prompt，添加到消息开头
+    if (systemPrompt) {
+      apiMessages = [
+        { role: 'system', content: systemPrompt },
+        ...apiMessages
+      ]
+    }
 
     const response = await window.ollamaAPI.chat(apiMessages, currentModel, thinkEnabled)
 
@@ -550,6 +616,7 @@ toggleSidebarBtn.addEventListener('click', () => {
 function init() {
   loadModels()
   checkOllama()
+  loadSystemPrompt()
 
   const conversations = getConversations()
   if (conversations.length > 0) {
