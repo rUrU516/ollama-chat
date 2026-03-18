@@ -129,6 +129,59 @@ header h1 {
   border-bottom-left-radius: 4px;
 }
 
+.message.assistant .thinking-content {
+  color: #888;
+  font-style: italic;
+  border-left: 2px solid #555;
+  padding-left: 10px;
+  margin-bottom: 8px;
+  white-space: pre-wrap;
+}
+
+.message.assistant .message-content {
+  white-space: pre-wrap;
+}
+
+/* Spinner 样式 */
+.spinner {
+  display: flex;
+  gap: 4px;
+  padding: 4px 0;
+}
+
+.spinner.hidden {
+  display: none;
+}
+
+.spinner-dot {
+  width: 6px;
+  height: 6px;
+  background: #666;
+  border-radius: 50%;
+  animation: spinner-bounce 1.4s ease-in-out infinite both;
+}
+
+.spinner-dot:nth-child(1) {
+  animation-delay: -0.32s;
+}
+
+.spinner-dot:nth-child(2) {
+  animation-delay: -0.16s;
+}
+
+@keyframes spinner-bounce {
+  0%, 80%, 100% {
+    transform: scale(0);
+  }
+  40% {
+    transform: scale(1);
+  }
+}
+
+.hidden {
+  display: none !important;
+}
+
 .message.error {
   background: #4a1a1a;
   color: #f87171;

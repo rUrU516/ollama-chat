@@ -39,16 +39,24 @@ ipcMain.handle('ollama-chat', async (event, { messages, model, think }) => {
       },
       (res) => {
         let fullContent = ''
+        let fullThinking = ''
 
         res.on('data', (chunk) => {
           const lines = chunk.toString().split('\n').filter(line => line.trim())
           for (const line of lines) {
             try {
               const data = JSON.parse(line)
-              if (data.message && data.message.content) {
-                fullContent += data.message.content
-                // 发送增量更新给渲染进程
-                event.sender.send('ollama-stream', data.message.content)
+              if (data.message) {
+                // 处理 thinking 内容
+                if (data.message.thinking) {
+                  fullThinking += data.message.thinking
+                  event.sender.send('ollama-stream-thinking', data.message.thinking)
+                }
+                // 处理 content 内容
+                if (data.message.content) {
+                  fullContent += data.message.content
+                  event.sender.send('ollama-stream', data.message.content)
+                }
               }
             } catch (e) {
               // 忽略解析错误
@@ -57,7 +65,7 @@ ipcMain.handle('ollama-chat', async (event, { messages, model, think }) => {
         })
 
         res.on('end', () => {
-          resolve(fullContent)
+          resolve({ content: fullContent, thinking: fullThinking })
         })
       }
     )

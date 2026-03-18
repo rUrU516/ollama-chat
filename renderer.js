@@ -13,6 +13,7 @@ let thinkEnabled = false
 let messages = []
 let isLoading = false
 let unsubscribeStream = null
+let unsubscribeThinkingStream = null
 
 // 加载模型列表
 async function loadModels() {
@@ -54,18 +55,67 @@ function updateSendButton() {
   sendBtn.disabled = isLoading || !currentModel
 }
 
-// 添加消息到聊天界面
-function addMessage(role, content, isStreaming = false) {
-  // 如果是流式更新的助手消息，找到最后一条助手消息
-  if (isStreaming && role === 'assistant') {
-    const lastMsg = chatContainer.lastElementChild
-    if (lastMsg && lastMsg.classList.contains('assistant')) {
-      lastMsg.textContent += content
-      scrollToBottom()
-      return
-    }
+// 创建消息元素（带 thinking 区域）
+function createMessageElement(role) {
+  const msgEl = document.createElement('div')
+  msgEl.className = `message ${role}`
+
+  if (role === 'assistant') {
+    // 添加 spinner（初始隐藏）
+    const spinner = document.createElement('div')
+    spinner.className = 'spinner hidden'
+    spinner.innerHTML = '<div class="spinner-dot"></div><div class="spinner-dot"></div><div class="spinner-dot"></div>'
+    msgEl.appendChild(spinner)
+
+    // 添加 thinking 区域
+    const thinkingEl = document.createElement('div')
+    thinkingEl.className = 'thinking-content hidden'
+    msgEl.appendChild(thinkingEl)
+
+    // 添加内容区域
+    const contentEl = document.createElement('div')
+    contentEl.className = 'message-content'
+    msgEl.appendChild(contentEl)
   }
 
+  chatContainer.appendChild(msgEl)
+  return msgEl
+}
+
+// 更新消息内容
+function updateMessageContent(msgEl, content, isThinking = false) {
+  if (msgEl.classList.contains('assistant')) {
+    const spinner = msgEl.querySelector('.spinner')
+    const thinkingEl = msgEl.querySelector('.thinking-content')
+    const contentEl = msgEl.querySelector('.message-content')
+
+    if (isThinking) {
+      // 隐藏 spinner，显示 thinking
+      spinner.classList.add('hidden')
+      thinkingEl.classList.remove('hidden')
+      thinkingEl.textContent += content
+    } else {
+      // 隐藏 spinner，显示内容
+      spinner.classList.add('hidden')
+      contentEl.textContent += content
+    }
+  } else {
+    msgEl.textContent += content
+  }
+  scrollToBottom()
+}
+
+// 显示 spinner
+function showMessageSpinner(msgEl) {
+  const spinner = msgEl.querySelector('.spinner')
+  if (spinner) {
+    spinner.classList.remove('hidden')
+  }
+  scrollToBottom()
+}
+
+// 添加消息到聊天界面
+function addMessage(role, content) {
   const msgEl = document.createElement('div')
   msgEl.className = `message ${role}`
   msgEl.textContent = content
@@ -96,22 +146,32 @@ async function sendMessage() {
   updateSendButton()
   sendBtn.textContent = '发送中...'
 
-  // 创建助手消息占位
-  addMessage('assistant', '')
+  // 创建助手消息元素（带 spinner）
+  const msgEl = createMessageElement('assistant')
+  showMessageSpinner(msgEl)
 
   try {
-    // 订阅流式响应
+    // 订阅 thinking 流式响应
+    unsubscribeThinkingStream = window.ollamaAPI.onStreamThinking((chunk) => {
+      updateMessageContent(msgEl, chunk, true)
+    })
+
+    // 订阅内容流式响应
     unsubscribeStream = window.ollamaAPI.onStream((chunk) => {
-      addMessage('assistant', chunk, true)
+      updateMessageContent(msgEl, chunk, false)
     })
 
     // 发送请求
     const response = await window.ollamaAPI.chat(messages, currentModel, thinkEnabled)
 
     // 添加到历史
-    messages.push({ role: 'assistant', content: response })
+    messages.push({
+      role: 'assistant',
+      content: response.content,
+      thinking: response.thinking || undefined
+    })
   } catch (error) {
-    // 移除最后的空助手消息
+    // 移除最后的助手消息
     const lastMsg = chatContainer.lastElementChild
     if (lastMsg && lastMsg.classList.contains('assistant')) {
       lastMsg.remove()
@@ -122,6 +182,10 @@ async function sendMessage() {
     if (unsubscribeStream) {
       unsubscribeStream()
       unsubscribeStream = null
+    }
+    if (unsubscribeThinkingStream) {
+      unsubscribeThinkingStream()
+      unsubscribeThinkingStream = null
     }
     isLoading = false
     updateSendButton()

@@ -11,6 +11,13 @@ contextBridge.exposeInMainWorld('ollamaAPI', {
     return () => ipcRenderer.removeListener('ollama-stream', handler)
   },
 
+  // 监听 thinking 流式响应
+  onStreamThinking: (callback) => {
+    const handler = (event, content) => callback(content)
+    ipcRenderer.on('ollama-stream-thinking', handler)
+    return () => ipcRenderer.removeListener('ollama-stream-thinking', handler)
+  },
+
   // 检查 ollama 是否可用
   check: () => ipcRenderer.invoke('ollama-check'),
 
