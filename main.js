@@ -19,12 +19,12 @@ function createWindow() {
 }
 
 // 处理 ollama 聊天请求（流式）
-ipcMain.handle('ollama-chat', async (event, messages) => {
+ipcMain.handle('ollama-chat', async (event, { messages, model, think }) => {
   return new Promise((resolve, reject) => {
     const postData = JSON.stringify({
-      model: 'qwen3.5:0.8b',
+      model: model || 'qwen3.5:0.8b',
       messages: messages,
-      think: false,
+      think: think || false,
       stream: true
     })
 
