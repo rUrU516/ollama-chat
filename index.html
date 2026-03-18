@@ -7,28 +7,38 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="container">
-    <header>
-      <h1>Ollama Chat</h1>
-      <select id="model-select" class="model-select">
-        <option value="">加载中...</option>
-      </select>
-      <label class="think-toggle">
-        <input type="checkbox" id="think-checkbox">
-        <span>Think</span>
-      </label>
-      <span id="status" class="status">检查中...</span>
-    </header>
+  <div class="app-layout">
+    <!-- 侧边栏 -->
+    <aside class="sidebar">
+      <button id="new-chat-btn" class="new-chat-btn">+ 新对话</button>
+      <div id="chat-list" class="chat-list"></div>
+    </aside>
 
-    <div id="chat-container" class="chat-container">
-      <div class="welcome">
-        <p>选择模型开始对话</p>
+    <!-- 主内容区 -->
+    <div class="main-content">
+      <header>
+        <button id="toggle-sidebar" class="toggle-sidebar-btn">☰</button>
+        <h1>Ollama Chat</h1>
+        <select id="model-select" class="model-select">
+          <option value="">加载中...</option>
+        </select>
+        <label class="think-toggle">
+          <input type="checkbox" id="think-checkbox">
+          <span>Think</span>
+        </label>
+        <span id="status" class="status">检查中...</span>
+      </header>
+
+      <div id="chat-container" class="chat-container">
+        <div class="welcome">
+          <p>选择模型开始对话</p>
+        </div>
       </div>
-    </div>
 
-    <div class="input-container">
-      <textarea id="user-input" placeholder="输入消息..." rows="1"></textarea>
-      <button id="send-btn" disabled>发送</button>
+      <div class="input-container">
+        <textarea id="user-input" placeholder="输入消息..." rows="1"></textarea>
+        <button id="send-btn" disabled>发送</button>
+      </div>
     </div>
   </div>
 

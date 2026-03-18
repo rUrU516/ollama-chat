@@ -4,18 +4,168 @@ const sendBtn = document.getElementById('send-btn')
 const statusEl = document.getElementById('status')
 const modelSelect = document.getElementById('model-select')
 const thinkCheckbox = document.getElementById('think-checkbox')
+const chatList = document.getElementById('chat-list')
+const newChatBtn = document.getElementById('new-chat-btn')
+const toggleSidebarBtn = document.getElementById('toggle-sidebar')
+const sidebar = document.querySelector('.sidebar')
 
 // 当前设置
 let currentModel = 'qwen3.5:0.8b'
 let thinkEnabled = false
 
-// 消息历史
+// 当前会话
+let currentChatId = null
 let messages = []
 let isLoading = false
 let unsubscribeStream = null
 let unsubscribeThinkingStream = null
 
-// 加载模型列表
+// ============ 会话历史管理 ============
+
+function getConversations() {
+  const data = localStorage.getItem('ollama-conversations')
+  return data ? JSON.parse(data) : []
+}
+
+function saveConversations(conversations) {
+  localStorage.setItem('ollama-conversations', JSON.stringify(conversations))
+}
+
+function getCurrentConversation() {
+  const conversations = getConversations()
+  return conversations.find(c => c.id === currentChatId)
+}
+
+function saveCurrentConversation() {
+  if (!currentChatId || messages.length === 0) return
+
+  const conversations = getConversations()
+  const index = conversations.findIndex(c => c.id === currentChatId)
+
+  const conversation = {
+    id: currentChatId,
+    title: generateTitle(messages),
+    model: currentModel,
+    thinkEnabled,
+    messages: messages,
+    updatedAt: Date.now()
+  }
+
+  if (index >= 0) {
+    conversations[index] = conversation
+  } else {
+    conversations.unshift(conversation)
+  }
+
+  saveConversations(conversations)
+  renderChatList()
+}
+
+function generateTitle(messages) {
+  const firstUserMsg = messages.find(m => m.role === 'user')
+  if (firstUserMsg) {
+    return firstUserMsg.content.slice(0, 30) + (firstUserMsg.content.length > 30 ? '...' : '')
+  }
+  return '新对话'
+}
+
+function createNewChat() {
+  currentChatId = Date.now().toString()
+  messages = []
+  renderChatList()
+  renderMessages()
+  chatContainer.innerHTML = '<div class="welcome"><p>选择模型开始对话</p></div>'
+}
+
+function loadChat(chatId) {
+  currentChatId = chatId
+  const conversations = getConversations()
+  const conversation = conversations.find(c => c.id === chatId)
+
+  if (conversation) {
+    messages = conversation.messages || []
+    currentModel = conversation.model || currentModel
+    thinkEnabled = conversation.thinkEnabled || false
+    modelSelect.value = currentModel
+    thinkCheckbox.checked = thinkEnabled
+  } else {
+    messages = []
+  }
+
+  renderChatList()
+  renderMessages()
+}
+
+function deleteChat(chatId) {
+  let conversations = getConversations()
+  conversations = conversations.filter(c => c.id !== chatId)
+  saveConversations(conversations)
+
+  if (currentChatId === chatId) {
+    const remaining = conversations[0]
+    if (remaining) {
+      loadChat(remaining.id)
+    } else {
+      createNewChat()
+    }
+  } else {
+    renderChatList()
+  }
+}
+
+function renderChatList() {
+  const conversations = getConversations()
+  chatList.innerHTML = ''
+
+  conversations.forEach(conv => {
+    const item = document.createElement('div')
+    item.className = `chat-item ${conv.id === currentChatId ? 'active' : ''}`
+
+    const title = document.createElement('span')
+    title.className = 'chat-item-title'
+    title.textContent = conv.title
+
+    const deleteBtn = document.createElement('button')
+    deleteBtn.className = 'chat-item-delete'
+    deleteBtn.textContent = '×'
+    deleteBtn.onclick = (e) => {
+      e.stopPropagation()
+      deleteChat(conv.id)
+    }
+
+    item.appendChild(title)
+    item.appendChild(deleteBtn)
+    item.onclick = () => loadChat(conv.id)
+
+    chatList.appendChild(item)
+  })
+}
+
+function renderMessages() {
+  chatContainer.innerHTML = ''
+
+  if (messages.length === 0) {
+    chatContainer.innerHTML = '<div class="welcome"><p>选择模型开始对话</p></div>'
+    return
+  }
+
+  messages.forEach(msg => {
+    if (msg.role === 'user') {
+      addMessage('user', msg.content)
+    } else if (msg.role === 'assistant') {
+      const msgEl = createMessageElement('assistant')
+      if (msg.thinking) {
+        updateMessageContent(msgEl, msg.thinking, true)
+      }
+      if (msg.content) {
+        updateMessageContent(msgEl, msg.content, false)
+      }
+    }
+  })
+}
+
+// ============ 模型和连接管理 ============
+
 async function loadModels() {
   try {
     const models = await window.ollamaAPI.getModels()
@@ -36,7 +186,6 @@ async function loadModels() {
   }
 }
 
-// 检查 ollama 状态
 async function checkOllama() {
   const available = await window.ollamaAPI.check()
   if (available) {
@@ -50,29 +199,26 @@ async function checkOllama() {
   }
 }
 
-// 更新发送按钮状态
 function updateSendButton() {
   sendBtn.disabled = isLoading || !currentModel
 }
 
-// 创建消息元素（带 thinking 区域）
+// ============ 消息渲染 ============
+
 function createMessageElement(role) {
   const msgEl = document.createElement('div')
   msgEl.className = `message ${role}`
 
   if (role === 'assistant') {
-    // 添加 spinner（初始隐藏）
     const spinner = document.createElement('div')
     spinner.className = 'spinner hidden'
     spinner.innerHTML = '<div class="spinner-dot"></div><div class="spinner-dot"></div><div class="spinner-dot"></div>'
     msgEl.appendChild(spinner)
 
-    // 添加 thinking 区域
     const thinkingEl = document.createElement('div')
     thinkingEl.className = 'thinking-content hidden'
     msgEl.appendChild(thinkingEl)
 
-    // 添加内容区域
     const contentEl = document.createElement('div')
     contentEl.className = 'message-content'
     msgEl.appendChild(contentEl)
@@ -82,7 +228,6 @@ function createMessageElement(role) {
   return msgEl
 }
 
-// 更新消息内容
 function updateMessageContent(msgEl, content, isThinking = false) {
   if (msgEl.classList.contains('assistant')) {
     const spinner = msgEl.querySelector('.spinner')
@@ -90,12 +235,10 @@ function updateMessageContent(msgEl, content, isThinking = false) {
     const contentEl = msgEl.querySelector('.message-content')
 
     if (isThinking) {
-      // 隐藏 spinner，显示 thinking
       spinner.classList.add('hidden')
       thinkingEl.classList.remove('hidden')
       thinkingEl.textContent += content
     } else {
-      // 隐藏 spinner，显示内容
       spinner.classList.add('hidden')
       contentEl.textContent += content
     }
@@ -105,7 +248,6 @@ function updateMessageContent(msgEl, content, isThinking = false) {
   scrollToBottom()
 }
 
-// 显示 spinner
 function showMessageSpinner(msgEl) {
   const spinner = msgEl.querySelector('.spinner')
   if (spinner) {
@@ -114,7 +256,6 @@ function showMessageSpinner(msgEl) {
   scrollToBottom()
 }
 
-// 添加消息到聊天界面
 function addMessage(role, content) {
   const msgEl = document.createElement('div')
   msgEl.className = `message ${role}`
@@ -123,62 +264,57 @@ function addMessage(role, content) {
   scrollToBottom()
 }
 
-// 滚动到底部
 function scrollToBottom() {
   chatContainer.scrollTop = chatContainer.scrollHeight
 }
 
-// 发送消息
+// ============ 发送消息 ============
+
 async function sendMessage() {
   const content = userInput.value.trim()
   if (!content || isLoading || !currentModel) return
 
-  // 清空输入
   userInput.value = ''
   userInput.style.height = 'auto'
 
-  // 添加用户消息
   messages.push({ role: 'user', content })
   addMessage('user', content)
 
-  // 设置加载状态
   isLoading = true
   updateSendButton()
   sendBtn.textContent = '发送中...'
 
-  // 创建助手消息元素（带 spinner）
   const msgEl = createMessageElement('assistant')
   showMessageSpinner(msgEl)
 
   try {
-    // 订阅 thinking 流式响应
     unsubscribeThinkingStream = window.ollamaAPI.onStreamThinking((chunk) => {
       updateMessageContent(msgEl, chunk, true)
     })
 
-    // 订阅内容流式响应
     unsubscribeStream = window.ollamaAPI.onStream((chunk) => {
       updateMessageContent(msgEl, chunk, false)
     })
 
-    // 发送请求
     const response = await window.ollamaAPI.chat(messages, currentModel, thinkEnabled)
 
-    // 添加到历史
     messages.push({
       role: 'assistant',
       content: response.content,
       thinking: response.thinking || undefined
     })
+
+    // 保存会话
+    saveCurrentConversation()
   } catch (error) {
-    // 移除最后的助手消息
     const lastMsg = chatContainer.lastElementChild
     if (lastMsg && lastMsg.classList.contains('assistant')) {
       lastMsg.remove()
     }
     addMessage('error', `错误: ${error.message}`)
+    // 移除失败的用户消息
+    messages.pop()
   } finally {
-    // 清理
     if (unsubscribeStream) {
       unsubscribeStream()
       unsubscribeStream = null
@@ -193,7 +329,8 @@ async function sendMessage() {
   }
 }
 
-// 事件监听
+// ============ 事件监听 ============
+
 sendBtn.addEventListener('click', sendMessage)
 
 userInput.addEventListener('keydown', (e) => {
@@ -203,28 +340,41 @@ userInput.addEventListener('keydown', (e) => {
   }
 })
 
-// 自动调整输入框高度
 userInput.addEventListener('input', () => {
   userInput.style.height = 'auto'
   userInput.style.height = Math.min(userInput.scrollHeight, 120) + 'px'
 })
 
-// 模型选择
 modelSelect.addEventListener('change', (e) => {
   currentModel = e.target.value
-  // 切换模型时清空对话历史
-  messages = []
-  chatContainer.innerHTML = '<div class="welcome"><p>模型已切换，开始新对话</p></div>'
 })
 
-// Think 开关
 thinkCheckbox.addEventListener('change', (e) => {
   thinkEnabled = e.target.checked
 })
 
-// 初始化
-loadModels()
-checkOllama()
+newChatBtn.addEventListener('click', createNewChat)
 
-// 定期检查连接状态
+toggleSidebarBtn.addEventListener('click', () => {
+  sidebar.classList.toggle('hidden')
+})
+
+// ============ 初始化 ============
+
+function init() {
+  loadModels()
+  checkOllama()
+
+  const conversations = getConversations()
+  if (conversations.length > 0) {
+    loadChat(conversations[0].id)
+  } else {
+    createNewChat()
+  }
+
+  renderChatList()
+}
+
+init()
+
 setInterval(checkOllama, 30000)
