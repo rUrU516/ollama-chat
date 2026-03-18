@@ -2,11 +2,38 @@ const chatContainer = document.getElementById('chat-container')
 const userInput = document.getElementById('user-input')
 const sendBtn = document.getElementById('send-btn')
 const statusEl = document.getElementById('status')
+const modelSelect = document.getElementById('model-select')
+const thinkCheckbox = document.getElementById('think-checkbox')
+
+// 当前设置
+let currentModel = 'qwen3.5:0.8b'
+let thinkEnabled = false
 
 // 消息历史
 let messages = []
 let isLoading = false
 let unsubscribeStream = null
+
+// 加载模型列表
+async function loadModels() {
+  try {
+    const models = await window.ollamaAPI.getModels()
+    modelSelect.innerHTML = ''
+    models.forEach(model => {
+      const option = document.createElement('option')
+      option.value = model
+      option.textContent = model
+      if (model === currentModel) option.selected = true
+      modelSelect.appendChild(option)
+    })
+    if (models.length > 0 && !models.includes(currentModel)) {
+      currentModel = models[0]
+      modelSelect.value = currentModel
+    }
+  } catch (error) {
+    modelSelect.innerHTML = '<option value="">加载失败</option>'
+  }
+}
 
 // 检查 ollama 状态
 async function checkOllama() {
@@ -14,12 +41,17 @@ async function checkOllama() {
   if (available) {
     statusEl.textContent = '已连接'
     statusEl.className = 'status connected'
-    sendBtn.disabled = false
+    updateSendButton()
   } else {
     statusEl.textContent = '未连接'
     statusEl.className = 'status disconnected'
     sendBtn.disabled = true
   }
+}
+
+// 更新发送按钮状态
+function updateSendButton() {
+  sendBtn.disabled = isLoading || !currentModel
 }
 
 // 添加消息到聊天界面
@@ -49,7 +81,7 @@ function scrollToBottom() {
 // 发送消息
 async function sendMessage() {
   const content = userInput.value.trim()
-  if (!content || isLoading) return
+  if (!content || isLoading || !currentModel) return
 
   // 清空输入
   userInput.value = ''
@@ -61,7 +93,7 @@ async function sendMessage() {
 
   // 设置加载状态
   isLoading = true
-  sendBtn.disabled = true
+  updateSendButton()
   sendBtn.textContent = '发送中...'
 
   // 创建助手消息占位
@@ -74,7 +106,7 @@ async function sendMessage() {
     })
 
     // 发送请求
-    const response = await window.ollamaAPI.chat(messages)
+    const response = await window.ollamaAPI.chat(messages, currentModel, thinkEnabled)
 
     // 添加到历史
     messages.push({ role: 'assistant', content: response })
@@ -92,7 +124,7 @@ async function sendMessage() {
       unsubscribeStream = null
     }
     isLoading = false
-    sendBtn.disabled = false
+    updateSendButton()
     sendBtn.textContent = '发送'
   }
 }
@@ -113,7 +145,21 @@ userInput.addEventListener('input', () => {
   userInput.style.height = Math.min(userInput.scrollHeight, 120) + 'px'
 })
 
+// 模型选择
+modelSelect.addEventListener('change', (e) => {
+  currentModel = e.target.value
+  // 切换模型时清空对话历史
+  messages = []
+  chatContainer.innerHTML = '<div class="welcome"><p>模型已切换，开始新对话</p></div>'
+})
+
+// Think 开关
+thinkCheckbox.addEventListener('change', (e) => {
+  thinkEnabled = e.target.checked
+})
+
 // 初始化
+loadModels()
 checkOllama()
 
 // 定期检查连接状态

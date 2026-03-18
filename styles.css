@@ -34,12 +34,44 @@ header h1 {
   font-weight: 600;
 }
 
-.model-name {
+.model-select {
   background: #3a3a3a;
-  padding: 4px 10px;
-  border-radius: 12px;
-  font-size: 12px;
+  color: #e0e0e0;
+  border: 1px solid #444;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  cursor: pointer;
+  outline: none;
+}
+
+.model-select:hover {
+  border-color: #555;
+}
+
+.model-select:focus {
+  border-color: #2563eb;
+}
+
+.think-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
   color: #a0a0a0;
+  cursor: pointer;
+  user-select: none;
+}
+
+.think-toggle input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #2563eb;
+  cursor: pointer;
+}
+
+.think-toggle:has(input:checked) span {
+  color: #4ade80;
 }
 
 .status {

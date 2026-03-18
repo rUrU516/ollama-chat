@@ -85,6 +85,25 @@ ipcMain.handle('ollama-check', async () => {
   })
 })
 
+// 获取可用模型列表
+ipcMain.handle('ollama-models', async () => {
+  return new Promise((resolve, reject) => {
+    http.get(`${OLLAMA_HOST}/api/tags`, (res) => {
+      let data = ''
+      res.on('data', (chunk) => { data += chunk })
+      res.on('end', () => {
+        try {
+          const json = JSON.parse(data)
+          const models = json.models?.map(m => m.name) || []
+          resolve(models)
+        } catch (e) {
+          reject(e)
+        }
+      })
+    }).on('error', reject)
+  })
+})
+
 app.whenReady().then(() => {
   createWindow()
 
