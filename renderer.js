@@ -8,6 +8,8 @@ const chatList = document.getElementById('chat-list')
 const newChatBtn = document.getElementById('new-chat-btn')
 const toggleSidebarBtn = document.getElementById('toggle-sidebar')
 const sidebar = document.querySelector('.sidebar')
+const imageInput = document.getElementById('image-input')
+const imagePreview = document.getElementById('image-preview')
 
 // 当前设置
 let currentModel = 'qwen3.5:0.8b'
@@ -19,6 +21,9 @@ let messages = []
 let isLoading = false
 let unsubscribeStream = null
 let unsubscribeThinkingStream = null
+
+// 待发送的图片
+let pendingImages = []
 
 // ============ 会话历史管理 ============
 
@@ -151,7 +156,7 @@ function renderMessages() {
 
   messages.forEach(msg => {
     if (msg.role === 'user') {
-      addMessage('user', msg.content)
+      addMessage('user', msg.content, msg.images)
     } else if (msg.role === 'assistant') {
       const msgEl = createMessageElement('assistant')
       if (msg.thinking) {
@@ -162,6 +167,103 @@ function renderMessages() {
       }
     }
   })
+}
+
+// ============ 图片处理 ============
+
+imageInput.addEventListener('change', (e) => {
+  const files = Array.from(e.target.files)
+  processImageFiles(files)
+  imageInput.value = '' // 允许重复选择同一文件
+})
+
+function processImageFiles(files) {
+  files.forEach(file => {
+    if (!file.type.startsWith('image/')) return
+    const reader = new FileReader()
+    reader.onload = (event) => {
+      const base64 = event.target.result.split(',')[1]
+      const dataUrl = event.target.result
+      pendingImages.push({ base64, dataUrl })
+      renderImagePreview()
+    }
+    reader.readAsDataURL(file)
+  })
+}
+
+function renderImagePreview() {
+  imagePreview.innerHTML = ''
+  pendingImages.forEach((img, index) => {
+    const item = document.createElement('div')
+    item.className = 'image-preview-item'
+
+    const imgEl = document.createElement('img')
+    imgEl.src = img.dataUrl
+
+    const removeBtn = document.createElement('button')
+    removeBtn.className = 'image-preview-remove'
+    removeBtn.textContent = '×'
+    removeBtn.onclick = () => {
+      pendingImages.splice(index, 1)
+      renderImagePreview()
+    }
+
+    item.appendChild(imgEl)
+    item.appendChild(removeBtn)
+    imagePreview.appendChild(item)
+  })
+}
+
+function clearPendingImages() {
+  pendingImages = []
+  imagePreview.innerHTML = ''
+}
+
+// ============ 拖拽图片支持 ============
+
+const dropOverlay = document.createElement('div')
+dropOverlay.className = 'drop-overlay'
+dropOverlay.innerHTML = '<div class="drop-content"><span>📷</span><p>释放图片到这里</p></div>'
+document.body.appendChild(dropOverlay)
+
+let dragCounter = 0
+
+document.addEventListener('dragenter', (e) => {
+  e.preventDefault()
+  dragCounter++
+  if (hasImageFiles(e.dataTransfer)) {
+    dropOverlay.classList.add('active')
+  }
+})
+
+document.addEventListener('dragleave', (e) => {
+  e.preventDefault()
+  dragCounter--
+  if (dragCounter === 0) {
+    dropOverlay.classList.remove('active')
+  }
+})
+
+document.addEventListener('dragover', (e) => {
+  e.preventDefault()
+})
+
+document.addEventListener('drop', (e) => {
+  e.preventDefault()
+  dragCounter = 0
+  dropOverlay.classList.remove('active')
+
+  const files = Array.from(e.dataTransfer.files)
+  const imageFiles = files.filter(f => f.type.startsWith('image/'))
+  if (imageFiles.length > 0) {
+    processImageFiles(imageFiles)
+  }
+})
+
+function hasImageFiles(dataTransfer) {
+  if (!dataTransfer.types.includes('Files')) return false
+  // 我们无法在 dragenter 时检查文件类型，所以假设可能有图片
+  return true
 }
 
 // ============ 模型和连接管理 ============
@@ -245,7 +347,7 @@ function updateMessageContent(msgEl, content, isThinking = false) {
   } else {
     msgEl.textContent += content
   }
-  scrollToBottom()
+  smartScrollToBottom()
 }
 
 function showMessageSpinner(msgEl) {
@@ -253,16 +355,78 @@ function showMessageSpinner(msgEl) {
   if (spinner) {
     spinner.classList.remove('hidden')
   }
-  scrollToBottom()
+  smartScrollToBottom()
 }
 
-function addMessage(role, content) {
+function addMessage(role, content, images = null) {
   const msgEl = document.createElement('div')
   msgEl.className = `message ${role}`
-  msgEl.textContent = content
+
+  // 如果有图片，先显示图片
+  if (images && images.length > 0) {
+    const imagesContainer = document.createElement('div')
+    imagesContainer.className = 'message-images'
+    images.forEach(img => {
+      const imgEl = document.createElement('img')
+      imgEl.src = img.dataUrl || `data:image/jpeg;base64,${img.base64 || img}`
+      imagesContainer.appendChild(imgEl)
+    })
+    msgEl.appendChild(imagesContainer)
+  }
+
+  // 添加文本内容
+  if (content) {
+    const textEl = document.createElement('div')
+    textEl.className = 'message-text'
+    textEl.textContent = content
+    msgEl.appendChild(textEl)
+  }
+
   chatContainer.appendChild(msgEl)
-  scrollToBottom()
+  smartScrollToBottom()
 }
+
+// 智能滚动：只在用户未手动滚动时自动滚动
+let autoScrollEnabled = true
+
+function isAtBottom() {
+  const threshold = 100
+  return chatContainer.scrollHeight - chatContainer.scrollTop - chatContainer.clientHeight < threshold
+}
+
+function smartScrollToBottom() {
+  if (autoScrollEnabled) {
+    chatContainer.scrollTop = chatContainer.scrollHeight
+  }
+}
+
+function forceScrollToBottom() {
+  autoScrollEnabled = true
+  chatContainer.scrollTop = chatContainer.scrollHeight
+}
+
+// 用户用鼠标滚轮滚动时，禁用自动滚动
+chatContainer.addEventListener('wheel', (e) => {
+  // 向上滚动
+  if (e.deltaY < 0) {
+    autoScrollEnabled = false
+  }
+  // 向下滚动到底部时，恢复自动滚动
+  if (e.deltaY > 0 && isAtBottom()) {
+    autoScrollEnabled = true
+  }
+})
+
+// 触摸设备支持
+chatContainer.addEventListener('touchstart', () => {
+  autoScrollEnabled = false
+}, { passive: true })
+
+chatContainer.addEventListener('touchend', () => {
+  if (isAtBottom()) {
+    autoScrollEnabled = true
+  }
+}, { passive: true })
 
 function scrollToBottom() {
   chatContainer.scrollTop = chatContainer.scrollHeight
@@ -272,13 +436,28 @@ function scrollToBottom() {
 
 async function sendMessage() {
   const content = userInput.value.trim()
-  if (!content || isLoading || !currentModel) return
+  const hasImages = pendingImages.length > 0
+
+  if ((!content && !hasImages) || isLoading || !currentModel) return
 
   userInput.value = ''
   userInput.style.height = 'auto'
 
-  messages.push({ role: 'user', content })
-  addMessage('user', content)
+  // 构建用户消息
+  const userMessage = { role: 'user', content }
+  if (hasImages) {
+    userMessage.images = pendingImages.map(img => ({ base64: img.base64, dataUrl: img.dataUrl }))
+    userMessage.imageBase64List = pendingImages.map(img => img.base64) // 用于发送给 API
+  }
+
+  messages.push(userMessage)
+  addMessage('user', content, userMessage.images)
+
+  // 清空待发送图片
+  clearPendingImages()
+
+  // 发送消息时强制滚动到底部
+  forceScrollToBottom()
 
   isLoading = true
   updateSendButton()
@@ -296,7 +475,14 @@ async function sendMessage() {
       updateMessageContent(msgEl, chunk, false)
     })
 
-    const response = await window.ollamaAPI.chat(messages, currentModel, thinkEnabled)
+    // 准备发送给 API 的消息（用 base64 字符串数组）
+    const apiMessages = messages.map(msg => ({
+      role: msg.role,
+      content: msg.content,
+      ...(msg.imageBase64List ? { images: msg.imageBase64List } : {})
+    }))
+
+    const response = await window.ollamaAPI.chat(apiMessages, currentModel, thinkEnabled)
 
     messages.push({
       role: 'assistant',

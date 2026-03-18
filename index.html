@@ -36,8 +36,15 @@
       </div>
 
       <div class="input-container">
-        <textarea id="user-input" placeholder="输入消息..." rows="1"></textarea>
-        <button id="send-btn" disabled>发送</button>
+        <div class="input-row">
+          <label class="image-upload-btn" title="上传图片">
+            <input type="file" id="image-input" accept="image/*" multiple hidden>
+            📷
+          </label>
+          <textarea id="user-input" placeholder="输入消息..." rows="1"></textarea>
+          <button id="send-btn" disabled>发送</button>
+        </div>
+        <div id="image-preview" class="image-preview"></div>
       </div>
     </div>
   </div>
