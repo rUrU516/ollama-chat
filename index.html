@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ollama Chat - qwen3.5:0.8b</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Ollama Chat</h1>
+      <span class="model-name">qwen3.5:0.8b</span>
+      <span id="status" class="status">检查中...</span>
+    </header>
+
+    <div id="chat-container" class="chat-container">
+      <div class="welcome">
+        <p>开始和 qwen3.5:0.8b 对话吧！</p>
+      </div>
+    </div>
+
+    <div class="input-container">
+      <textarea id="user-input" placeholder="输入消息..." rows="1"></textarea>
+      <button id="send-btn" disabled>发送</button>
+    </div>
+  </div>
+
+  <script src="renderer.js"></script>
+</body>
+</html>

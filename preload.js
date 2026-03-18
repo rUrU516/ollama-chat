@@ -1,0 +1,16 @@
+const { contextBridge, ipcRenderer } = require('electron')
+
+contextBridge.exposeInMainWorld('ollamaAPI', {
+  // 发送聊天消息，返回完整响应
+  chat: (messages) => ipcRenderer.invoke('ollama-chat', messages),
+
+  // 监听流式响应
+  onStream: (callback) => {
+    const handler = (event, content) => callback(content)
+    ipcRenderer.on('ollama-stream', handler)
+    return () => ipcRenderer.removeListener('ollama-stream', handler)
+  },
+
+  // 检查 ollama 是否可用
+  check: () => ipcRenderer.invoke('ollama-check')
+})

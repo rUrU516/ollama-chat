@@ -1,0 +1,12 @@
+{
+  "name": "ollama-chat",
+  "version": "0.1.0",
+  "description": "Simple chat app using Ollama qwen3.5:0.8b",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^33.0.0"
+  }
+}
